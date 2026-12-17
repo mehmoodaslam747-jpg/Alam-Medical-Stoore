@@ -1,0 +1,6 @@
+{
+  "name": "Alam Medical Store — Pharmacy Management System",
+  "description": "Complete pharmacy management system for Alam Medical Store (Pakistan) in PKR with English and Urdu-friendly interface, POS billing, batch inventory, purchases, accounts, profit & loss, and backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

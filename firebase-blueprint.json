@@ -1,0 +1,340 @@
+{
+  "entities": {
+    "StoreSetting": {
+      "title": "StoreSetting",
+      "description": "Store-wide configuration including opening cash balance and daily backup tracking.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "maxLength": 120 },
+        "storeAddress": { "type": "string", "maxLength": 250 },
+        "storePhone": { "type": "string", "maxLength": 40 },
+        "openingCashBalance": { "type": "number" },
+        "lastAutoBackupDate": { "type": "string", "maxLength": 20 },
+        "terminalPinHash": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeName", "openingCashBalance", "updatedBy", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized pharmacy staff member (Admin or Cashier) identified by verified email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "cashier"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Medicine": {
+      "title": "Medicine",
+      "description": "Master medicine catalog item with stock thresholds and rack location.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "genericName": { "type": "string", "maxLength": 160 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "barcode": { "type": "string", "maxLength": 80 },
+        "minStockLevel": { "type": "number" },
+        "rackNumber": { "type": "string", "maxLength": 40 },
+        "totalQuantity": { "type": "number" },
+        "totalDamagedQuantity": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "genericName", "companyName", "category", "barcode", "minStockLevel", "rackNumber", "totalQuantity", "totalDamagedQuantity", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MedicineBatch": {
+      "title": "MedicineBatch",
+      "description": "Specific batch of a medicine tracking batch number, expiry, cost price, sale price, and stock.",
+      "type": "object",
+      "properties": {
+        "medicineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "purchasePrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "damagedQuantity": { "type": "number" },
+        "mfgDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["medicineId", "medicineName", "batchNumber", "purchasePrice", "salePrice", "quantity", "damagedQuantity", "mfgDate", "expiryDate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Medicine supplier account with purchase and payable balance totals.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "contactNumber": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 250 },
+        "totalPurchases": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "totalReturned": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "contactNumber", "address", "totalPurchases", "totalPaid", "totalReturned", "outstandingBalance", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SupplierPayment": {
+      "title": "SupplierPayment",
+      "description": "Payment made to a supplier against outstanding purchases.",
+      "type": "object",
+      "properties": {
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "maxLength": 160 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "referenceNote": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplierId", "supplierName", "paymentDate", "amount", "paymentMethod", "referenceNote", "createdBy", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Pharmacy customer account supporting credit sales and payment collection.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 250 },
+        "totalPurchases": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "totalReturned": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "address", "totalPurchases", "totalPaid", "totalReturned", "outstandingBalance", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomerPayment": {
+      "title": "CustomerPayment",
+      "description": "Payment collected from a customer towards credit balance.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "referenceNote": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "paymentDate", "amount", "paymentMethod", "referenceNote", "createdBy", "createdAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Medicine purchase invoice from a supplier updating inventory batches.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 80 },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "maxLength": 160 },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "supplierId", "supplierName", "purchaseDate", "subtotal", "discount", "totalAmount", "paidAmount", "remainingBalance", "paymentMethod", "notes", "items", "createdBy", "createdAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "POS sale invoice recording exact batch COGS, payment details, and customer balance.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 80 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "saleDate": { "type": "string", "maxLength": 20 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "totalCogs": { "type": "number" },
+        "paymentType": { "type": "string", "enum": ["Cash", "Partial", "Credit"] },
+        "paidAmount": { "type": "number" },
+        "changeReturned": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "cashierName": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "customerId", "customerName", "saleDate", "subtotal", "discount", "grandTotal", "totalCogs", "paymentType", "paidAmount", "changeReturned", "remainingBalance", "cashierName", "items", "createdBy", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Store operating expense record.",
+      "type": "object",
+      "properties": {
+        "expenseDate": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "enum": ["Shop Rent", "Electricity Bill", "Staff Salary", "Internet Bill", "Transportation", "Tea and Food", "Maintenance", "Other Expenses"] },
+        "description": { "type": "string", "maxLength": 250 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["expenseDate", "category", "description", "amount", "paymentMethod", "createdBy", "createdAt"]
+    },
+    "CashbookEntry": {
+      "title": "CashbookEntry",
+      "description": "Cash inflow and outflow ledger record.",
+      "type": "object",
+      "properties": {
+        "entryDate": { "type": "string", "maxLength": 20 },
+        "entryType": { "type": "string", "enum": ["Cash Sale", "Cash Purchase", "Expense Payment", "Customer Payment", "Supplier Payment", "Cash In", "Cash Out", "Customer Return Refund", "Supplier Return Refund", "Opening Balance"] },
+        "direction": { "type": "string", "enum": ["IN", "OUT"] },
+        "amount": { "type": "number" },
+        "referenceType": { "type": "string", "maxLength": 60 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryDate", "entryType", "direction", "amount", "referenceType", "referenceId", "description", "createdBy", "createdAt"]
+    },
+    "ReturnAdjustment": {
+      "title": "ReturnAdjustment",
+      "description": "Customer return, supplier return, damaged, expired, or stock adjustment entry.",
+      "type": "object",
+      "properties": {
+        "recordType": { "type": "string", "enum": ["Customer Return", "Supplier Return", "Damaged", "Expired", "Stock Adjustment"] },
+        "recordDate": { "type": "string", "maxLength": 20 },
+        "medicineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "batchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "unitValue": { "type": "number" },
+        "totalFinancialImpact": { "type": "number" },
+        "cashRefunded": { "type": "number" },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 160 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "restockable": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordType", "recordDate", "medicineId", "medicineName", "batchId", "batchNumber", "quantity", "unitValue", "totalFinancialImpact", "cashRefunded", "customerId", "customerName", "supplierId", "supplierName", "reason", "restockable", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail of important pharmacy actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 160 },
+        "userRole": { "type": "string", "maxLength": 30 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "userRole", "action", "entityType", "entityId", "details", "createdAt"]
+    },
+    "BackupLog": {
+      "title": "BackupLog",
+      "description": "Record of daily automatic and manual backups.",
+      "type": "object",
+      "properties": {
+        "filename": { "type": "string", "maxLength": 160 },
+        "backupType": { "type": "string", "enum": ["auto", "manual"] },
+        "recordCount": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "snapshotJson": { "type": "string", "maxLength": 850000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["filename", "backupType", "recordCount", "sizeBytes", "snapshotJson", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/store_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSetting" },
+      "description": "Store settings document (main)."
+    },
+    "/staff/{staffEmail}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Role-based staff accounts keyed by lowercase email."
+    },
+    "/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/Medicine" },
+      "description": "Master medicine catalog."
+    },
+    "/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/MedicineBatch" },
+      "description": "Medicine stock batches."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Medicine suppliers."
+    },
+    "/supplier_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SupplierPayment" },
+      "description": "Payments to suppliers."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Pharmacy customers."
+    },
+    "/customer_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/CustomerPayment" },
+      "description": "Payments collected from customers."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Purchase invoices."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "POS sale invoices."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Operating expenses."
+    },
+    "/cashbook/{entryId}": {
+      "schema": { "$ref": "#/entities/CashbookEntry" },
+      "description": "Cashbook transactions."
+    },
+    "/returns/{returnId}": {
+      "schema": { "$ref": "#/entities/ReturnAdjustment" },
+      "description": "Returns, damages, expiries, and stock adjustments."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit trail entries."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupLog" },
+      "description": "Automatic and manual backup snapshots."
+    }
+  }
+}

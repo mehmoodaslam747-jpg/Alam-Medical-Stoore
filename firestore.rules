@@ -1,0 +1,455 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'mehmoodaslam747@gmail.com';
+    }
+
+    function staffDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.token.email));
+    }
+
+    function staffDoc() {
+      return get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (staffDocExists() && staffDoc().active == true && staffDoc().role == 'admin');
+    }
+
+    function isStaff() {
+      return isBootstrappedAdmin() || (staffDocExists() && staffDoc().active == true && (staffDoc().role == 'admin' || staffDoc().role == 'cashier'));
+    }
+
+    // Entity Validation Blueprints
+
+    function isValidStoreSetting(data) {
+      return data.keys().hasAll(['storeName', 'storeAddress', 'storePhone', 'openingCashBalance', 'lastAutoBackupDate', 'terminalPinHash', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['storeName', 'storeAddress', 'storePhone', 'openingCashBalance', 'lastAutoBackupDate', 'terminalPinHash', 'updatedBy', 'updatedAt'])
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120
+        && data.storeAddress is string && data.storeAddress.size() <= 250
+        && data.storePhone is string && data.storePhone.size() <= 40
+        && data.openingCashBalance is number && data.openingCashBalance >= 0
+        && data.lastAutoBackupDate is string && data.lastAutoBackupDate.size() <= 20
+        && data.terminalPinHash is string && data.terminalPinHash.size() <= 128
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['email', 'fullName', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'fullName', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidEmailId(data.email)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.role in ['admin', 'cashier']
+        && data.active is bool
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMedicine(data) {
+      return data.keys().hasAll(['name', 'genericName', 'companyName', 'category', 'barcode', 'minStockLevel', 'rackNumber', 'totalQuantity', 'totalDamagedQuantity', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'genericName', 'companyName', 'category', 'barcode', 'minStockLevel', 'rackNumber', 'totalQuantity', 'totalDamagedQuantity', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.genericName is string && data.genericName.size() <= 160
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.category is string && data.category.size() <= 80
+        && data.barcode is string && data.barcode.size() <= 80
+        && data.minStockLevel is number && data.minStockLevel >= 0
+        && data.rackNumber is string && data.rackNumber.size() <= 40
+        && data.totalQuantity is number && data.totalQuantity >= 0
+        && data.totalDamagedQuantity is number && data.totalDamagedQuantity >= 0
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBatch(data) {
+      return data.keys().hasAll(['medicineId', 'medicineName', 'batchNumber', 'purchasePrice', 'salePrice', 'quantity', 'damagedQuantity', 'mfgDate', 'expiryDate', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['medicineId', 'medicineName', 'batchNumber', 'purchasePrice', 'salePrice', 'quantity', 'damagedQuantity', 'mfgDate', 'expiryDate', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.medicineId)
+        && data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 160
+        && data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 80
+        && data.purchasePrice is number && data.purchasePrice >= 0
+        && data.salePrice is number && data.salePrice >= 0
+        && data.quantity is number && data.quantity >= 0
+        && data.damagedQuantity is number && data.damagedQuantity >= 0
+        && data.mfgDate is string && data.mfgDate.size() <= 20
+        && data.expiryDate is string && data.expiryDate.size() >= 8 && data.expiryDate.size() <= 20
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['name', 'contactNumber', 'address', 'totalPurchases', 'totalPaid', 'totalReturned', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'contactNumber', 'address', 'totalPurchases', 'totalPaid', 'totalReturned', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.contactNumber is string && data.contactNumber.size() <= 40
+        && data.address is string && data.address.size() <= 250
+        && data.totalPurchases is number && data.totalPurchases >= 0
+        && data.totalPaid is number && data.totalPaid >= 0
+        && data.totalReturned is number && data.totalReturned >= 0
+        && data.outstandingBalance is number
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSupplierPayment(data) {
+      return data.keys().hasAll(['supplierId', 'supplierName', 'paymentDate', 'amount', 'paymentMethod', 'referenceNote', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['supplierId', 'supplierName', 'paymentDate', 'amount', 'paymentMethod', 'referenceNote', 'createdBy', 'createdAt'])
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 160
+        && data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 20
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40
+        && data.referenceNote is string && data.referenceNote.size() <= 250
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'phone', 'address', 'totalPurchases', 'totalPaid', 'totalReturned', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'address', 'totalPurchases', 'totalPaid', 'totalReturned', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.address is string && data.address.size() <= 250
+        && data.totalPurchases is number && data.totalPurchases >= 0
+        && data.totalPaid is number && data.totalPaid >= 0
+        && data.totalReturned is number && data.totalReturned >= 0
+        && data.outstandingBalance is number
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomerPayment(data) {
+      return data.keys().hasAll(['customerId', 'customerName', 'paymentDate', 'amount', 'paymentMethod', 'referenceNote', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['customerId', 'customerName', 'paymentDate', 'amount', 'paymentMethod', 'referenceNote', 'createdBy', 'createdAt'])
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 20
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40
+        && data.referenceNote is string && data.referenceNote.size() <= 250
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['invoiceNumber', 'supplierId', 'supplierName', 'purchaseDate', 'subtotal', 'discount', 'totalAmount', 'paidAmount', 'remainingBalance', 'paymentMethod', 'notes', 'items', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['invoiceNumber', 'supplierId', 'supplierName', 'purchaseDate', 'subtotal', 'discount', 'totalAmount', 'paidAmount', 'remainingBalance', 'paymentMethod', 'notes', 'items', 'createdBy', 'createdAt'])
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 160
+        && data.purchaseDate is string && data.purchaseDate.size() >= 8 && data.purchaseDate.size() <= 20
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.paidAmount is number && data.paidAmount >= 0
+        && data.remainingBalance is number && data.remainingBalance >= 0
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40
+        && data.notes is string && data.notes.size() <= 300
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll(['invoiceNumber', 'customerId', 'customerName', 'saleDate', 'subtotal', 'discount', 'grandTotal', 'totalCogs', 'paymentType', 'paidAmount', 'changeReturned', 'remainingBalance', 'cashierName', 'items', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['invoiceNumber', 'customerId', 'customerName', 'saleDate', 'subtotal', 'discount', 'grandTotal', 'totalCogs', 'paymentType', 'paidAmount', 'changeReturned', 'remainingBalance', 'cashierName', 'items', 'createdBy', 'createdAt'])
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.saleDate is string && data.saleDate.size() >= 8 && data.saleDate.size() <= 20
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && data.totalCogs is number && data.totalCogs >= 0
+        && data.paymentType in ['Cash', 'Partial', 'Credit']
+        && data.paidAmount is number && data.paidAmount >= 0
+        && data.changeReturned is number && data.changeReturned >= 0
+        && data.remainingBalance is number && data.remainingBalance >= 0
+        && data.cashierName is string && data.cashierName.size() >= 1 && data.cashierName.size() <= 120
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['expenseDate', 'category', 'description', 'amount', 'paymentMethod', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['expenseDate', 'category', 'description', 'amount', 'paymentMethod', 'createdBy', 'createdAt'])
+        && data.expenseDate is string && data.expenseDate.size() >= 8 && data.expenseDate.size() <= 20
+        && data.category in ['Shop Rent', 'Electricity Bill', 'Staff Salary', 'Internet Bill', 'Transportation', 'Tea and Food', 'Maintenance', 'Other Expenses']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 250
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidCashbookEntry(data) {
+      return data.keys().hasAll(['entryDate', 'entryType', 'direction', 'amount', 'referenceType', 'referenceId', 'description', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['entryDate', 'entryType', 'direction', 'amount', 'referenceType', 'referenceId', 'description', 'createdBy', 'createdAt'])
+        && data.entryDate is string && data.entryDate.size() >= 8 && data.entryDate.size() <= 20
+        && data.entryType in ['Cash Sale', 'Cash Purchase', 'Expense Payment', 'Customer Payment', 'Supplier Payment', 'Cash In', 'Cash Out', 'Customer Return Refund', 'Supplier Return Refund', 'Opening Balance']
+        && data.direction in ['IN', 'OUT']
+        && data.amount is number && data.amount >= 0
+        && data.referenceType is string && data.referenceType.size() <= 60
+        && data.referenceId is string && data.referenceId.size() <= 128
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 250
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidReturnAdjustment(data) {
+      return data.keys().hasAll(['recordType', 'recordDate', 'medicineId', 'medicineName', 'batchId', 'batchNumber', 'quantity', 'unitValue', 'totalFinancialImpact', 'cashRefunded', 'customerId', 'customerName', 'supplierId', 'supplierName', 'reason', 'restockable', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['recordType', 'recordDate', 'medicineId', 'medicineName', 'batchId', 'batchNumber', 'quantity', 'unitValue', 'totalFinancialImpact', 'cashRefunded', 'customerId', 'customerName', 'supplierId', 'supplierName', 'reason', 'restockable', 'createdBy', 'createdAt'])
+        && data.recordType in ['Customer Return', 'Supplier Return', 'Damaged', 'Expired', 'Stock Adjustment']
+        && data.recordDate is string && data.recordDate.size() >= 8 && data.recordDate.size() <= 20
+        && isValidId(data.medicineId)
+        && data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 160
+        && isValidId(data.batchId)
+        && data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 80
+        && data.quantity is number
+        && data.unitValue is number && data.unitValue >= 0
+        && data.totalFinancialImpact is number && data.totalFinancialImpact >= 0
+        && data.cashRefunded is number && data.cashRefunded >= 0
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 160
+        && data.supplierId is string && data.supplierId.size() <= 128
+        && data.supplierName is string && data.supplierName.size() <= 160
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300
+        && data.restockable is bool
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['userId', 'username', 'userRole', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'username', 'userRole', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 160
+        && data.userRole is string && data.userRole.size() >= 1 && data.userRole.size() <= 30
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60
+        && data.entityId is string && data.entityId.size() <= 128
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 400
+        && data.createdAt == request.time;
+    }
+
+    function isValidBackupLog(data) {
+      return data.keys().hasAll(['filename', 'backupType', 'recordCount', 'sizeBytes', 'snapshotJson', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['filename', 'backupType', 'recordCount', 'sizeBytes', 'snapshotJson', 'createdBy', 'createdAt'])
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 160
+        && data.backupType in ['auto', 'manual']
+        && data.recordCount is number && data.recordCount >= 0
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && data.snapshotJson is string && data.snapshotJson.size() <= 850000
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // Collection Rules
+
+    match /test/{docId} {
+      allow get: if docId == 'connection' && isSignedIn();
+    }
+
+    match /store_settings/{settingId} {
+      allow get: if isValidId(settingId) && isStaff();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidStoreSetting(incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidStoreSetting(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'storeAddress', 'storePhone', 'openingCashBalance', 'lastAutoBackupDate', 'terminalPinHash', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /staff/{staffEmail} {
+      allow get: if isValidEmailId(staffEmail) && (isAdmin() || (isSignedIn() && staffEmail == request.auth.token.email));
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(staffEmail) && isAdmin() && isValidStaffMember(incoming())
+        && incoming().email == staffEmail
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidEmailId(staffEmail) && isAdmin() && isValidStaffMember(incoming())
+        && incoming().email == existing().email
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidEmailId(staffEmail) && isAdmin();
+    }
+
+    match /medicines/{medicineId} {
+      allow get: if isValidId(medicineId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(medicineId) && isAdmin() && isValidMedicine(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(medicineId) && isValidMedicine(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['totalQuantity', 'totalDamagedQuantity', 'updatedAt']))
+        );
+      allow delete: if isValidId(medicineId) && isAdmin();
+    }
+
+    match /batches/{batchId} {
+      allow get: if isValidId(batchId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(batchId) && isAdmin() && isValidBatch(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (exists(/databases/$(database)/documents/medicines/$(incoming().medicineId)) || existsAfter(/databases/$(database)/documents/medicines/$(incoming().medicineId)));
+      allow update: if isValidId(batchId) && isValidBatch(incoming())
+        && incoming().medicineId == existing().medicineId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'damagedQuantity', 'updatedAt']))
+        );
+      allow delete: if isValidId(batchId) && isAdmin();
+    }
+
+    match /suppliers/{supplierId} {
+      allow get: if isValidId(supplierId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(supplierId) && isAdmin() && isValidSupplier(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(supplierId) && isAdmin() && isValidSupplier(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(supplierId) && isAdmin();
+    }
+
+    match /supplier_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId) && isAdmin() && isValidSupplierPayment(incoming())
+        && (exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) || existsAfter(/databases/$(database)/documents/suppliers/$(incoming().supplierId)));
+      allow update: if false;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(customerId) && isStaff() && isValidCustomer(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(customerId) && isValidCustomer(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['totalPurchases', 'totalPaid', 'totalReturned', 'outstandingBalance', 'updatedAt']))
+        );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /customer_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(paymentId) && isStaff() && isValidCustomerPayment(incoming())
+        && (exists(/databases/$(database)/documents/customers/$(incoming().customerId)) || existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId)));
+      allow update: if false;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(purchaseId) && isAdmin() && isValidPurchase(incoming())
+        && (exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) || existsAfter(/databases/$(database)/documents/suppliers/$(incoming().supplierId)));
+      allow update: if false;
+      allow delete: if isValidId(purchaseId) && isAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow get: if isValidId(saleId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(saleId) && isStaff() && isValidSale(incoming());
+      allow update: if false;
+      allow delete: if isValidId(saleId) && isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(expenseId) && isAdmin() && isValidExpense(incoming());
+      allow update: if false;
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    match /cashbook/{entryId} {
+      allow get: if isValidId(entryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(entryId) && isStaff() && isValidCashbookEntry(incoming());
+      allow update: if false;
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    match /returns/{returnId} {
+      allow get: if isValidId(returnId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(returnId) && isValidReturnAdjustment(incoming())
+        && (exists(/databases/$(database)/documents/medicines/$(incoming().medicineId)) || existsAfter(/databases/$(database)/documents/medicines/$(incoming().medicineId)))
+        && (exists(/databases/$(database)/documents/batches/$(incoming().batchId)) || existsAfter(/databases/$(database)/documents/batches/$(incoming().batchId)))
+        && (
+          isAdmin() ||
+          (isStaff() && incoming().recordType == 'Customer Return' && incoming().restockable == false)
+        );
+      allow update: if false;
+      allow delete: if isValidId(returnId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isStaff() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId) && isAdmin() && isValidBackupLog(incoming());
+      allow update: if false;
+      allow delete: if isValidId(backupId) && isAdmin();
+    }
+  }
+}
